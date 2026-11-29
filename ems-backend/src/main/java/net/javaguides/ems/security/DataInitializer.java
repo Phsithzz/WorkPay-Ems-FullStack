@@ -5,12 +5,15 @@ import net.javaguides.ems.repository.*;
 import net.javaguides.ems.services.LedgerService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.time.LocalDateTime;
 
 @Component
@@ -24,6 +27,8 @@ public class DataInitializer implements CommandLineRunner {
     private final CorporateCardRepository corporateCardRepository;
     private final LedgerService ledgerService;
     private final PasswordEncoder passwordEncoder;
+    private final String adminPassword;
+    private final boolean demoEnabled;
 
     public DataInitializer(
             UserRepository userRepository,
@@ -31,8 +36,12 @@ public class DataInitializer implements CommandLineRunner {
             WalletRepository walletRepository,
             CorporateCardRepository corporateCardRepository,
             LedgerService ledgerService,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            @Value("${app.admin.password:}") String adminPassword,
+            @Value("${app.demo.enabled:false}") boolean demoEnabled
     ) {
+        this.adminPassword = adminPassword;
+        this.demoEnabled = demoEnabled;
         this.userRepository = userRepository;
         this.employeeRepository = employeeRepository;
         this.walletRepository = walletRepository;
@@ -41,27 +50,71 @@ public class DataInitializer implements CommandLineRunner {
         this.passwordEncoder = passwordEncoder;
     }
 
+    /**
+     * Creates the admin when missing, with app.admin.password (ADMIN_PASSWORD) or a random password,
+     * and never touches an existing admin. It used to reset the admin to "admin123" on every boot.
+     * With app.demo.enabled it also creates one demo account per role; they get random passwords
+     * because they are only reachable through POST /api/auth/demo-login.
+     */
+    public User seedUsers() {
+        User admin = userRepository.findByEmail("admin@workpay.io").orElse(null);
+        if (admin == null) {
+            boolean configured = adminPassword != null && !adminPassword.isBlank();
+            admin = newUser("WorkPay System Admin", "admin@workpay.io", "ROLE_ADMIN",
+                    configured ? adminPassword : randomSecret());
+            if (!configured) {
+                log.warn("[SEED] ADMIN_PASSWORD is not set; admin@workpay.io got a random password. Set ADMIN_PASSWORD to sign in as admin.");
+            }
+        }
+        if (demoEnabled) {
+            for (String[] demo : new String[][]{
+                    {"Demo Admin", "demo-admin@workpay.io", "ROLE_ADMIN"},
+                    {"Demo Finance", "demo-finance@workpay.io", "ROLE_FINANCE"},
+                    {"Demo Employee", "demo-employee@workpay.io", "ROLE_EMPLOYEE"}}) {
+                if (userRepository.findByEmail(demo[1]).isEmpty()) {
+                    newUser(demo[0], demo[1], demo[2], randomSecret());
+                }
+            }
+        }
+        return admin;
+    }
+
+    private User newUser(String name, String email, String role, String rawPassword) {
+        User user = new User();
+        user.setName(name);
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode(rawPassword));
+        user.setRole(role);
+        user.setEnabled(true);
+        log.info("[SEED] created {} ({})", email, role);
+        return userRepository.save(user);
+    }
+
+    private static String randomSecret() {
+        byte[] bytes = new byte[24];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /** The demo employee owns Alice's compensation wallet, so "only your own wallet" has something to show. */
+    private void linkDemoEmployeeWallet() {
+        if (!demoEnabled) {
+            return;
+        }
+        userRepository.findByEmail("demo-employee@workpay.io").ifPresent(demo ->
+                walletRepository.findByAccountNumber("WAL-EMP-1001").ifPresent(wallet -> {
+                    if (wallet.getUser() == null) {
+                        wallet.setUser(demo);
+                        walletRepository.save(wallet);
+                    }
+                }));
+    }
+
     @Override
     @Transactional
     public void run(String... args) {
-        // 1. Seed Admin User
-        User admin = userRepository.findByEmail("admin@workpay.io").orElse(null);
-        if (admin == null) {
-            admin = new User();
-            admin.setName("WorkPay System Admin");
-            admin.setEmail("admin@workpay.io");
-            admin.setPassword(passwordEncoder.encode("admin123"));
-            admin.setRole("ROLE_ADMIN");
-            admin.setEnabled(true);
-            admin = userRepository.save(admin);
-            log.info("🎉 [SEED] Admin created: admin@workpay.io / admin123");
-        } else {
-            // Ensure password and enabled status are always valid
-            admin.setPassword(passwordEncoder.encode("admin123"));
-            admin.setEnabled(true);
-            admin = userRepository.save(admin);
-            log.info("🎉 [SEED] Admin synchronized: admin@workpay.io / admin123");
-        }
+        // 1. Seed the admin (and the demo accounts when demo mode is on)
+        User admin = seedUsers();
 
         // 2. Seed Default Employees if none exist
         Employee emp1 = null;
@@ -169,5 +222,7 @@ public class DataInitializer implements CommandLineRunner {
 
             log.info("🎉 [SEED] Virtual Corporate Cards initialized successfully");
         }
+
+        linkDemoEmployeeWallet();
     }
 }

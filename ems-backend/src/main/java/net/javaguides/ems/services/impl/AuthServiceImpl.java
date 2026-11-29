@@ -1,5 +1,9 @@
 package net.javaguides.ems.services.impl;
 
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Value;
+
 import net.javaguides.ems.dto.AuthResponseDto;
 import net.javaguides.ems.dto.LoginRequestDto;
 import net.javaguides.ems.dto.RegisterRequestDto;
@@ -32,13 +36,22 @@ public class AuthServiceImpl implements AuthService {
     private final EmailService emailService;
     private final JwtTokenProvider jwtTokenProvider;
     private final RefreshTokenService refreshTokenService;
+    private final boolean demoEnabled;
+
+    /** Demo accounts seeded by DataInitializer, one per role. */
+    public static final Map<String, String> DEMO_ACCOUNTS = Map.of(
+            "ADMIN", "demo-admin@workpay.io",
+            "FINANCE", "demo-finance@workpay.io",
+            "EMPLOYEE", "demo-employee@workpay.io");
 
     public AuthServiceImpl(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
                            OtpService otpService,
                            EmailService emailService,
                            JwtTokenProvider jwtTokenProvider,
-                           RefreshTokenService refreshTokenService) {
+                           RefreshTokenService refreshTokenService,
+                           @Value("${app.demo.enabled:false}") boolean demoEnabled) {
+        this.demoEnabled = demoEnabled;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.otpService = otpService;
@@ -53,13 +66,9 @@ public class AuthServiceImpl implements AuthService {
             throw new IllegalArgumentException("Email already registered: " + registerDto.getEmail());
         }
 
-        String role = (registerDto.getRole() != null && !registerDto.getRole().trim().isEmpty())
-                ? registerDto.getRole().trim().toUpperCase()
-                : "ROLE_ADMIN";
-
-        if (!role.startsWith("ROLE_")) {
-            role = "ROLE_" + role;
-        }
+        // Self sign-up always creates an employee. A role sent in the request is ignored,
+        // otherwise anyone could register as ADMIN; staff roles are granted, not chosen.
+        String role = "ROLE_EMPLOYEE";
 
         User user = new User();
         user.setName(registerDto.getName());
@@ -176,6 +185,25 @@ public class AuthServiceImpl implements AuthService {
         if (refreshToken != null && !refreshToken.trim().isEmpty()) {
             refreshTokenService.revokeToken(refreshToken.trim());
         }
+    }
+
+    @Override
+    public AuthResponseDto demoLogin(String role) {
+        if (!demoEnabled) {
+            throw new IllegalStateException("Demo sign-in is turned off on this server.");
+        }
+        String email = DEMO_ACCOUNTS.get(role == null ? "" : role.trim().toUpperCase());
+        if (email == null) {
+            throw new IllegalArgumentException("Unknown demo role: " + role + ". Use ADMIN, FINANCE or EMPLOYEE.");
+        }
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Demo account is not seeded: " + email));
+        String token = jwtTokenProvider.generateToken(user.getEmail(), user.getName(), user.getRole());
+        AuthResponseDto response = AuthResponseDto.authenticated(token, jwtTokenProvider.getExpirationMs() / 1000,
+                user.getEmail(), user.getName(), user.getRole(), "Signed in to the demo as " + user.getRole());
+        response.setRefreshToken(refreshTokenService.createRefreshToken(user).getToken());
+        log.info("[DEMO] signed in as {}", user.getRole());
+        return response;
     }
 
     @Override

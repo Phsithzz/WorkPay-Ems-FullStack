@@ -13,4 +13,7 @@ public interface AuthService {
     AuthResponseDto refreshToken(String refreshToken);
     void logout(String refreshToken);
     AuthResponseDto getMe(String email);
+
+    /** Signs in the seeded demo account for ADMIN, FINANCE or EMPLOYEE. Only when app.demo.enabled is true. */
+    AuthResponseDto demoLogin(String role);
 }

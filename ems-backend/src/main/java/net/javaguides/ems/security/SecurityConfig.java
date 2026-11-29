@@ -3,6 +3,7 @@ package net.javaguides.ems.security;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
@@ -50,7 +51,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
-                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Return 401 (not 403) without a valid token, so the client refreshes or logs in.
                 .exceptionHandling(exceptions -> exceptions
@@ -64,8 +65,15 @@ public class SecurityConfig {
                                 "/api/auth/verify-otp",
                                 "/api/auth/resend-otp",
                                 "/api/auth/refresh-token",
-                                "/api/auth/logout").permitAll()
+                                "/api/auth/logout",
+                                "/api/auth/demo-login").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        // Wallets: every signed-in user; WalletController limits employees to their own.
+                        .requestMatchers("/api/wallets/**", "/api/auth/**").authenticated()
+                        // Removing a person is an admin decision; the rest of the back office is ADMIN or FINANCE.
+                        .requestMatchers(HttpMethod.DELETE, "/api/employees/**").hasRole("ADMIN")
+                        .requestMatchers("/api/employees/**", "/api/cards/**", "/api/ledger/**",
+                                "/api/payments/**", "/api/reconciliation/**").hasAnyRole("ADMIN", "FINANCE")
                         .anyRequest().authenticated()
                 );
 
@@ -87,10 +95,17 @@ public class SecurityConfig {
         return registration;
     }
 
+    /**
+     * Only the web front end may call the API with credentials. "*" with credentials would let
+     * any website make signed-in requests and read the responses. Set CORS_ALLOWED_ORIGINS
+     * (comma-separated) to the deployed front end's URL.
+     */
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000}") String allowedOrigins) {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of("*"));
+        configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim).filter(o -> !o.isEmpty()).toList());
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "Idempotency-Key", "X-Requested-With", "Accept"));
         configuration.setAllowCredentials(true);

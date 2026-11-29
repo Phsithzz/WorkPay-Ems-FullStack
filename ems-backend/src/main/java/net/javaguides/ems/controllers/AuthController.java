@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Duration;
 import java.util.Map;
 
-@CrossOrigin(origins = "http://localhost:3000", allowCredentials = "true")
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -60,23 +59,42 @@ public class AuthController {
         try {
             AuthResponseDto response = authService.verifyOtp(verifyDto);
 
-            // Set secure HttpOnly cookie for Refresh Token
-            if (response.getRefreshToken() != null) {
-                ResponseCookie cookie = ResponseCookie.from("refreshToken", response.getRefreshToken())
-                        .httpOnly(true)
-                        .secure(false) // Set true in HTTPS production
-                        .path("/api/auth")
-                        .maxAge(REFRESH_TOKEN_COOKIE_MAX_AGE)
-                        .sameSite("Lax")
-                        .build();
-                servletResponse.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-            }
+            addRefreshCookie(servletResponse, response.getRefreshToken());
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(Map.of("error", e.getMessage()));
         }
+    }
+
+    /** One-click sign-in to a seeded demo account (ADMIN, FINANCE or EMPLOYEE); off unless app.demo.enabled=true. */
+    @PostMapping("/demo-login")
+    public ResponseEntity<?> demoLogin(@RequestBody Map<String, String> body, HttpServletResponse servletResponse) {
+        try {
+            AuthResponseDto response = authService.demoLogin(body == null ? null : body.get("role"));
+            addRefreshCookie(servletResponse, response.getRefreshToken());
+            return ResponseEntity.ok(response);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** The refresh token travels only in this HttpOnly cookie, scoped to /api/auth. */
+    private static void addRefreshCookie(HttpServletResponse servletResponse, String refreshToken) {
+        if (refreshToken == null) {
+            return;
+        }
+        ResponseCookie cookie = ResponseCookie.from("refreshToken", refreshToken)
+                .httpOnly(true)
+                .secure(false) // Set true in HTTPS production
+                .path("/api/auth")
+                .maxAge(REFRESH_TOKEN_COOKIE_MAX_AGE)
+                .sameSite("Lax")
+                .build();
+        servletResponse.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 
     @PostMapping("/refresh-token")
@@ -98,17 +116,7 @@ public class AuthController {
 
             AuthResponseDto response = authService.refreshToken(token);
 
-            // Set rotated HttpOnly cookie
-            if (response.getRefreshToken() != null) {
-                ResponseCookie cookie = ResponseCookie.from("refreshToken", response.getRefreshToken())
-                        .httpOnly(true)
-                        .secure(false)
-                        .path("/api/auth")
-                        .maxAge(REFRESH_TOKEN_COOKIE_MAX_AGE)
-                        .sameSite("Lax")
-                        .build();
-                servletResponse.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-            }
+            addRefreshCookie(servletResponse, response.getRefreshToken());
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {

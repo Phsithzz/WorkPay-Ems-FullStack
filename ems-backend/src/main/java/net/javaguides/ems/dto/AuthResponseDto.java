@@ -1,5 +1,6 @@
 package net.javaguides.ems.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -7,6 +8,8 @@ import lombok.Setter;
 @Setter
 public class AuthResponseDto {
     private String accessToken;
+    /** Sent only as the HttpOnly cookie; never in the JSON body, where page scripts could read it. */
+    @JsonIgnore
     private String refreshToken;
     private String tokenType = "Bearer";
     private Long expiresIn; // seconds (e.g. 900)

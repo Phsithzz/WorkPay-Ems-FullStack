@@ -83,6 +83,18 @@ public class WalletServiceImpl implements WalletService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<WalletDto> getWalletsForUser(String email) {
+        return walletRepository.findByUser_Email(email).stream().map(this::mapToDto).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isOwnedBy(Long walletId, String email) {
+        return walletId != null && walletRepository.existsByIdAndUser_Email(walletId, email);
+    }
+
+    @Override
     public PaymentResponseDto transferFunds(TransferRequestDto request, String idempotencyKey) {
         // Enforce Idempotency Key protection with explicit programmatic transaction
         return idempotencyService.execute(

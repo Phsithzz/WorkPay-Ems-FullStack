@@ -4,14 +4,12 @@ import net.javaguides.ems.dto.LedgerSummaryDto;
 import net.javaguides.ems.entity.JournalEntry;
 import net.javaguides.ems.services.LedgerService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@CrossOrigin("*")
 @RestController
 @RequestMapping("/api/ledger")
 public class LedgerController {

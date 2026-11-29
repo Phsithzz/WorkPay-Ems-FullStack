@@ -16,6 +16,10 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
 
     List<Wallet> findByUserId(Long userId);
 
+    List<Wallet> findByUser_Email(String email);
+
+    boolean existsByIdAndUser_Email(Long id, String email);
+
     List<Wallet> findByEmployeeId(Long employeeId);
 
     /**
