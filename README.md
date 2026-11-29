@@ -169,15 +169,28 @@ npm run dev
 
 ## 🔑 Default Seed Accounts
 
-The system automatically seeds an administrator, compensation wallets, and corporate cards on initial startup:
+The system seeds an administrator, compensation wallets, and corporate cards on first startup.
 
-| Role / Wallet | Account / Email | Password | Initial Balance |
-|---|---|---|---|
-| **System Admin** | `admin@workpay.io` | `admin123` | N/A |
-| **Corporate Treasury** | `WAL-MAIN-TREASURY` | N/A | $1,000,000.00 USDT |
-| **Operations Payroll** | `WAL-OPS-PAYROLL` | N/A | $250,000.00 USDT |
-| **Alice Smith (Employee)** | `alice.smith@workpay.io` | N/A | $6,500.00 USDT |
-| **Bob Jones (Employee)** | `bob.jones@workpay.io` | N/A | $8,200.00 USDT |
+**Try the demo:** the login page has **Admin**, **Finance** and **Employee** buttons that sign in to
+seeded demo accounts without a password (`app.demo.enabled=true`, env `DEMO_ENABLED`). Each role
+sees what it is allowed to:
+
+| Role | Can do |
+|---|---|
+| **Admin** | Everything, including deleting employees |
+| **Finance** | Payroll transfers, cards, ledger, reconciliation |
+| **Employee** | Sees and pays only from wallets they own (the demo employee owns Alice's wallet) |
+
+Self sign-up always creates an **Employee**; staff roles are never chosen at sign-up. The real
+`admin@workpay.io` account is created once with `ADMIN_PASSWORD` (or a random password if unset)
+and is never reset on startup.
+
+| Wallet | Account | Initial Balance |
+|---|---|---|
+| **Corporate Treasury** | `WAL-MAIN-TREASURY` | $1,000,000.00 USDT |
+| **Operations Payroll** | `WAL-OPS-PAYROLL` | $250,000.00 USDT |
+| **Alice Smith (Employee)** | `alice.smith@workpay.io` | $6,500.00 USDT |
+| **Bob Jones (Employee)** | `bob.jones@workpay.io` | $8,200.00 USDT |
 
 ---
 

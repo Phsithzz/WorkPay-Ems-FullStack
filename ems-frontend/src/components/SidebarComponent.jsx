@@ -1,10 +1,16 @@
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useUIStore } from "../store/useUIStore";
+import { useAuthStore } from "../store/useAuthStore";
+import { isStaffRole } from "../services/AuthService";
+
+// Back-office pages; the API refuses them to employees, so the menu hides them too.
+const STAFF_ONLY_PATHS = ["/dashboard", "/employees", "/cards", "/ledger", "/reconciliation"];
 
 const SidebarComponent = () => {
   const location = useLocation();
   const { isSidebarCollapsed, toggleSidebar } = useUIStore();
+  const isStaff = isStaffRole(useAuthStore((s) => s.user)?.role);
 
   const menuSections = [
     {
@@ -237,7 +243,7 @@ const SidebarComponent = () => {
                 <div className="my-2 border-t border-slate-100" />
               )}
               <div className="space-y-1">
-                {section.items.map((item, itemIdx) => {
+                {section.items.filter((item) => isStaff || !STAFF_ONLY_PATHS.includes(item.path)).map((item, itemIdx) => {
                   const active = isActive(item);
                   return (
                     <Link

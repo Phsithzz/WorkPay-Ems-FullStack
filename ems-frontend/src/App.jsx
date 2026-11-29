@@ -10,13 +10,17 @@ import PaymentComponent from "./components/PaymentComponent";
 import CardManagementComponent from "./components/CardManagementComponent";
 import LedgerComponent from "./components/LedgerComponent";
 import ReconciliationComponent from "./components/ReconciliationComponent";
-import { refreshTokenApi } from "./services/AuthService";
+import { refreshTokenApi, isStaffRole } from "./services/AuthService";
+import { useAuthStore } from "./store/useAuthStore";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 const AppContent = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const location = useLocation();
   const isAuthPage = location.pathname === "/login";
+  // Employees only have the payroll page (their own wallets); back-office routes send them there.
+  const isStaff = isStaffRole(useAuthStore((s) => s.user)?.role);
+  const staffOnly = (element) => (isStaff ? element : <Navigate to="/payroll" replace />);
 
   // Attempt silent refresh on app startup using HttpOnly cookie
   useEffect(() => {
@@ -50,22 +54,22 @@ const AppContent = () => {
           <Routes>
             <Route
               path="/"
-              element={<ListEmployeeComponent searchQuery={searchQuery} />}
+              element={staffOnly(<ListEmployeeComponent searchQuery={searchQuery} />)}
             />
             <Route
               path="/dashboard"
-              element={<ListEmployeeComponent searchQuery={searchQuery} />}
+              element={staffOnly(<ListEmployeeComponent searchQuery={searchQuery} />)}
             />
             <Route
               path="/employees"
-              element={<ListEmployeeComponent searchQuery={searchQuery} />}
+              element={staffOnly(<ListEmployeeComponent searchQuery={searchQuery} />)}
             />
-            <Route path="/add-employee" element={<EmployeeComponent />} />
-            <Route path="/edit-employee/:id" element={<EmployeeComponent />} />
+            <Route path="/add-employee" element={staffOnly(<EmployeeComponent />)} />
+            <Route path="/edit-employee/:id" element={staffOnly(<EmployeeComponent />)} />
             <Route path="/payroll" element={<PaymentComponent />} />
-            <Route path="/cards" element={<CardManagementComponent />} />
-            <Route path="/ledger" element={<LedgerComponent />} />
-            <Route path="/reconciliation" element={<ReconciliationComponent />} />
+            <Route path="/cards" element={staffOnly(<CardManagementComponent />)} />
+            <Route path="/ledger" element={staffOnly(<LedgerComponent />)} />
+            <Route path="/reconciliation" element={staffOnly(<ReconciliationComponent />)} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

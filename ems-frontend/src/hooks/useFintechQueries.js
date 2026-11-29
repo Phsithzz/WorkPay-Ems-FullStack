@@ -37,8 +37,9 @@ export const useWallets = () => {
   });
 };
 
-export const useTransactions = () => {
+export const useTransactions = (enabled = true) => {
   return useQuery({
+    enabled,
     queryKey: FINTECH_QUERY_KEYS.transactions,
     queryFn: async () => {
       const res = await getTransactions();

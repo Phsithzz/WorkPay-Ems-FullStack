@@ -47,9 +47,24 @@ export const resendOtpApi = (email) => {
   return axios.post(`${AUTH_API_BASE_URL}/resend-otp?email=${encodeURIComponent(email)}`);
 };
 
-export const registerApi = (name, email, password, role) => {
-  return axios.post(`${AUTH_API_BASE_URL}/register`, { name, email, password, role });
+// Self sign-up always creates an EMPLOYEE account; the server ignores any role sent here.
+export const registerApi = (name, email, password) => {
+  return axios.post(`${AUTH_API_BASE_URL}/register`, { name, email, password });
 };
+
+// One-click sign-in to a seeded demo account (ADMIN, FINANCE or EMPLOYEE).
+export const demoLoginApi = async (role) => {
+  const response = await axios.post(`${AUTH_API_BASE_URL}/demo-login`, { role }, { withCredentials: true });
+  const { accessToken, email, name, role: userRole } = response.data;
+  if (accessToken) {
+    setAccessToken(accessToken);
+  }
+  localStorage.setItem("workpay_user", JSON.stringify({ email, name, role: userRole }));
+  return response;
+};
+
+// ADMIN and FINANCE run the back office; everyone else only sees their own wallets.
+export const isStaffRole = (role) => role === "ROLE_ADMIN" || role === "ROLE_FINANCE";
 
 export const refreshTokenApi = async () => {
   try {

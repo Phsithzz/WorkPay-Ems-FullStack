@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { loginApi, registerApi, verifyOtpApi, resendOtpApi } from "../services/AuthService";
+import { loginApi, registerApi, verifyOtpApi, resendOtpApi, demoLoginApi, isStaffRole } from "../services/AuthService";
 import { useAuthStore } from "../store/useAuthStore";
 import { useNavigate } from "react-router-dom";
 
@@ -8,8 +8,8 @@ const LoginComponent = () => {
   const [step, setStep] = useState(1); // 1 = Credentials, 2 = 2FA OTP
 
   // Login form state
-  const [email, setEmail] = useState("admin@workpay.io");
-  const [password, setPassword] = useState("admin123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [otpValues, setOtpValues] = useState(["", "", "", "", "", ""]);
 
   // Registration form state
@@ -97,7 +97,7 @@ const LoginComponent = () => {
 
     try {
       setLoading(true);
-      const response = await registerApi(regName.trim(), regEmail.trim(), regPassword, "ROLE_ADMIN");
+      const response = await registerApi(regName.trim(), regEmail.trim(), regPassword);
       setLoading(false);
 
       // Pre-fill login credentials and switch to Login
@@ -148,6 +148,21 @@ const LoginComponent = () => {
     }
   };
 
+  // Demo: sign in to a seeded account for one role, without OTP
+  const tryDemo = async (role) => {
+    setErrorMessage("");
+    try {
+      setLoading(true);
+      const res = await demoLoginApi(role);
+      setLoading(false);
+      useAuthStore.getState().setUser({ email: res.data.email, name: res.data.name, role: res.data.role });
+      navigator(isStaffRole(res.data.role) ? "/employees" : "/payroll");
+    } catch (err) {
+      setLoading(false);
+      setErrorMessage(err.response?.data?.error || "Demo sign-in is not available on this server.");
+    }
+  };
+
   // Step 2: Verify OTP
   const verifyOtpCode = async (codeToVerify) => {
     const code = codeToVerify || otpValues.join("");
@@ -172,7 +187,7 @@ const LoginComponent = () => {
 
       setSuccessMessage("Authentication verified successfully! Redirecting...");
       setTimeout(() => {
-        navigator("/employees");
+        navigator(isStaffRole(res.data?.role) ? "/employees" : "/payroll");
       }, 700);
     } catch (err) {
       setLoading(false);
@@ -311,11 +326,23 @@ const LoginComponent = () => {
               />
             </div>
 
-            {/* Default Account Hint Box */}
-            <div className="p-3 bg-indigo-50/60 rounded-xl border border-indigo-100/70 text-[11px] text-slate-600 space-y-0.5">
-              <span className="font-bold text-[#4F46E5]">Default Demo Credentials:</span>
-              <p>Email: <code className="font-semibold text-slate-800">admin@workpay.io</code></p>
-              <p>Password: <code className="font-semibold text-slate-800">admin123</code></p>
+            {/* Demo sign-in: one seeded account per role */}
+            <div className="p-3 bg-indigo-50/60 rounded-xl border border-indigo-100/70 text-[11px] text-slate-600 space-y-2">
+              <span className="font-bold text-[#4F46E5]">Try the demo, no sign-up needed</span>
+              <div className="grid grid-cols-3 gap-2">
+                {[["ADMIN", "Admin"], ["FINANCE", "Finance"], ["EMPLOYEE", "Employee"]].map(([role, label]) => (
+                  <button
+                    key={role}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => tryDemo(role)}
+                    className="py-1.5 rounded-lg border border-indigo-200 bg-white text-[#4F46E5] font-semibold hover:bg-indigo-50 disabled:opacity-50 cursor-pointer"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p>Each role sees only what it is allowed to. An employee sees and pays from their own wallet only.</p>
             </div>
 
             <button

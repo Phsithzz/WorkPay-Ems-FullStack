@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from "react";
+import { useAuthStore } from "../store/useAuthStore";
+import { isStaffRole } from "../services/AuthService";
 import {
   useWallets,
   useTransactions,
@@ -13,7 +15,9 @@ const generateUUID = () => {
 
 const PaymentComponent = () => {
   const { data: wallets = [], isLoading: walletsLoading } = useWallets();
-  const { data: transactions = [], isLoading: txnsLoading, refetch: refetchTxns } = useTransactions();
+  // The full transaction history is back-office data; employees do not load it.
+  const isStaff = isStaffRole(useAuthStore((s) => s.user)?.role);
+  const { data: transactions = [], isLoading: txnsLoading, refetch: refetchTxns } = useTransactions(isStaff);
   const transferMutation = useTransferMutation();
 
   const [showTransferModal, setShowTransferModal] = useState(false);
