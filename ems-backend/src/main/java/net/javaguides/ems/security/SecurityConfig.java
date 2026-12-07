@@ -68,6 +68,9 @@ public class SecurityConfig {
                                 "/api/auth/logout",
                                 "/api/auth/demo-login").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        // A 403 is rendered by forwarding to /error; without this the forward itself
+                        // needs a login and the client gets 401 instead of 403.
+                        .requestMatchers("/error").permitAll()
                         // Wallets: every signed-in user; WalletController limits employees to their own.
                         .requestMatchers("/api/wallets/**", "/api/auth/**").authenticated()
                         // Removing a person is an admin decision; the rest of the back office is ADMIN or FINANCE.
