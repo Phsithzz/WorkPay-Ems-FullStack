@@ -8,6 +8,7 @@ import net.javaguides.ems.dto.VerifyOtpRequestDto;
 import net.javaguides.ems.services.AuthService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -22,9 +23,16 @@ public class AuthController {
 
     private static final Duration REFRESH_TOKEN_COOKIE_MAX_AGE = Duration.ofDays(7);
     private final AuthService authService;
+    // Production serves the front end from another site, so the cookie needs Secure + SameSite=None there.
+    private final boolean cookieSecure;
+    private final String cookieSameSite;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService,
+                          @Value("${app.cookie.secure:false}") boolean cookieSecure,
+                          @Value("${app.cookie.same-site:Lax}") String cookieSameSite) {
         this.authService = authService;
+        this.cookieSecure = cookieSecure;
+        this.cookieSameSite = cookieSameSite;
     }
 
     @PostMapping("/register")
@@ -83,16 +91,16 @@ public class AuthController {
     }
 
     /** The refresh token travels only in this HttpOnly cookie, scoped to /api/auth. */
-    private static void addRefreshCookie(HttpServletResponse servletResponse, String refreshToken) {
+    private void addRefreshCookie(HttpServletResponse servletResponse, String refreshToken) {
         if (refreshToken == null) {
             return;
         }
         ResponseCookie cookie = ResponseCookie.from("refreshToken", refreshToken)
                 .httpOnly(true)
-                .secure(false) // Set true in HTTPS production
+                .secure(cookieSecure)
                 .path("/api/auth")
                 .maxAge(REFRESH_TOKEN_COOKIE_MAX_AGE)
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .build();
         servletResponse.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
@@ -141,10 +149,10 @@ public class AuthController {
         // Clear HttpOnly cookie
         ResponseCookie clearCookie = ResponseCookie.from("refreshToken", "")
                 .httpOnly(true)
-                .secure(false)
+                .secure(cookieSecure)
                 .path("/api/auth")
                 .maxAge(0)
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .build();
         servletResponse.addHeader(HttpHeaders.SET_COOKIE, clearCookie.toString());
 

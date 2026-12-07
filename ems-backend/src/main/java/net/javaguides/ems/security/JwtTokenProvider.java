@@ -5,6 +5,7 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,8 +23,11 @@ public class JwtTokenProvider {
 
     private static final Logger log = LoggerFactory.getLogger(JwtTokenProvider.class);
 
-    @Value("${jwt.secret:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}")
+    // No built-in default: a key published in the source would let anyone sign tokens.
+    @Value("${jwt.secret:}")
     private String jwtSecret;
+
+    private Key signingKey;
 
     // Short-lived Access Token: 15 minutes (900,000 ms) in accordance with bank-grade security standards
     @Value("${jwt.expiration-ms:900000}")
@@ -33,9 +37,21 @@ public class JwtTokenProvider {
         return jwtExpirationDate;
     }
 
-    // Generate Key
+    /** Fails startup unless jwt.secret (env JWT_SECRET) is base64 of at least 32 bytes. */
+    @PostConstruct
+    void initSigningKey() {
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            throw new IllegalStateException("jwt.secret is not set: set JWT_SECRET to base64 of at least 32 random bytes");
+        }
+        byte[] bytes = Decoders.BASE64.decode(jwtSecret.trim());
+        if (bytes.length < 32) {
+            throw new IllegalStateException("jwt.secret must decode to at least 32 bytes (HS256), got " + bytes.length);
+        }
+        signingKey = Keys.hmacShaKeyFor(bytes);
+    }
+
     private Key key() {
-        return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
+        return signingKey;
     }
 
     // Generate Token from Authentication

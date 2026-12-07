@@ -146,8 +146,9 @@ docker ps
 ```bash
 cd ems-backend
 
-# Copy template configuration
-cp src/main/resources/application.properties.example src/main/resources/application.properties
+# Local settings (git-ignored): MySQL password, JWT key, optional Gmail SMTP.
+# application.properties reads everything else from env vars with local defaults.
+cp src/main/resources/application-local.properties.example src/main/resources/application-local.properties
 
 # Run tests
 ./mvnw clean test

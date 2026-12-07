@@ -12,7 +12,6 @@
 !**/src/test/**/target/
 
 # Sensitive & Configuration Files (Secrets, Credentials, Passwords)
-**/src/main/resources/application.properties
 **/src/main/resources/application-*.properties
 **/src/main/resources/application.yml
 **/src/main/resources/application-*.yml
@@ -20,6 +19,8 @@
 *.env.*
 .env
 .env.*
+# Public build settings for the front end (API URLs only, no secrets)
+!ems-frontend/.env.production
 *.key
 *.pem
 *.p12
