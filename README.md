@@ -8,6 +8,8 @@
 [![Docker](https://img.shields.io/badge/Docker-Desktop%20Enabled-2496ed.svg)](https://www.docker.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
+**Live demo:** https://workpay-web.vercel.app (one-click **Admin**, **Finance** and **Employee** logins on the sign-in page). The API runs on a free Render instance that sleeps when idle, so the first request after a pause can take two to three minutes.
+
 **WorkPay** is an enterprise-grade fintech platform engineered for high-concurrency workforce payment processing, virtual corporate card issuing, mathematical double-entry bookkeeping, and real-time Kafka event streaming. 
 
 Designed following global core-banking and payment gateway standards (Stripe, Adyen, Revolut, Rippling), WorkPay guarantees **zero-double spending**, **deadlock-free pessimistic locking**, **T+0 automated financial reconciliation**, and **bank-grade in-memory session security**.
