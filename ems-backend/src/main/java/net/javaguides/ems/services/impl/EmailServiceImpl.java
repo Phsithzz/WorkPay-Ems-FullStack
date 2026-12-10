@@ -23,13 +23,14 @@ public class EmailServiceImpl implements EmailService {
 
     @Override
     public void sendOtpEmail(String toEmail, String otpCode) {
-        log.info("==========================================================");
-        log.info("📧 [WORKPAY 2FA DISPATCH]");
-        log.info("   Recipient : {}", toEmail);
-        log.info("   OTP Code  : >>> {} <<< (Valid for 5 minutes)", otpCode);
-        log.info("==========================================================");
-
         if (mailSender == null) {
+            // Local development without SMTP: the log is the only way to read the code.
+            // With a mail server configured the code is never written to the log.
+            log.info("==========================================================");
+            log.info("📧 [WORKPAY 2FA DISPATCH]");
+            log.info("   Recipient : {}", toEmail);
+            log.info("   OTP Code  : >>> {} <<< (Valid for 5 minutes)", otpCode);
+            log.info("==========================================================");
             log.warn("JavaMailSender is not initialized. OTP logged to console above.");
             return;
         }

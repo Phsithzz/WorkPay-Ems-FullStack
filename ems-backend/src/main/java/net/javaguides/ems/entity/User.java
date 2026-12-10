@@ -1,5 +1,6 @@
 package net.javaguides.ems.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -22,6 +23,8 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
+    // Never serialised: some endpoints return entities that reach a User through a Wallet.
+    @JsonIgnore
     @Column(nullable = false)
     private String password;
 
