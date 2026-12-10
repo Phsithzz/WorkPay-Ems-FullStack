@@ -89,7 +89,7 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
         refreshTokenRepository.findByToken(tokenStr).ifPresent(token -> {
             token.setRevoked(true);
             refreshTokenRepository.save(token);
-            log.info("🚫 [REFRESH TOKEN REVOKED] Token: {}", tokenStr);
+            log.info("🚫 [REFRESH TOKEN REVOKED] Token id: {}", token.getId());
         });
     }
 
